@@ -1,7 +1,8 @@
 {
-  "name": "sa-takehome-project-node",
+  "name": "bookstore-checkout-demo",
   "version": "1.0.0",
-  "description": "SA Takehome Project",
+  "description": "A Node.js bookstore demo using Stripe Payment Element and PaymentIntents.",
+  "private": true,
   "scripts": {
     "start": "node app.js",
     "dev": "concurrently --kill-others npm:dev:server npm:dev:browser",
