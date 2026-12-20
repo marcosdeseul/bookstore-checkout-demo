@@ -16,6 +16,12 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: true }))
 app.use(express.json({}));
 
+const books = new Map([
+  ['1', { title: 'The Art of Doing Science and Engineering', amount: 2300 }],
+  ['2', { title: 'The Making of Prince of Persia: Journals 1985-1993', amount: 2500 }],
+  ['3', { title: 'Working in Public: The Making and Maintenance of Open Source', amount: 2800 }],
+]);
+
 /**
  * Home route
  */
@@ -29,32 +35,37 @@ app.get('/', function(req, res) {
 app.get('/checkout', function(req, res) {
   // Just hardcoding amounts here to avoid using a database
   const item = req.query.item;
-  let title, amount, error;
-
-  switch (item) {
-    case '1':
-      title = "The Art of Doing Science and Engineering"
-      amount = 2300      
-      break;
-    case '2':
-      title = "The Making of Prince of Persia: Journals 1985-1993"
-      amount = 2500
-      break;     
-    case '3':
-      title = "Working in Public: The Making and Maintenance of Open Source"
-      amount = 2800  
-      break;     
-    default:
-      // Included in layout view, feel free to assign error
-      error = "No item selected"      
-      break;
-  }
+  const book = books.get(item);
 
   res.render('checkout', {
-    title: title,
-    amount: amount,
-    error: error
+    item: item,
+    title: book?.title,
+    amount: book?.amount,
+    error: book ? undefined: 'No book selected',
+    stripePublishableKey: process.env.STRIPE_PUBLISHABLE_KEY
   });
+});
+
+app.post('/checkout', async function(req, res) {
+  const book = books.get(req.body?.item);
+  console.log("req.body: ", JSON.stringify(req.body));
+  if (!book) {
+    return res.status(400).json({ error: 'Choose a valid item.' });
+  }
+
+  try {
+    const intent = await stripe.paymentIntents.create({
+      amount: book.amount,
+      currency: 'usd',
+      automatic_payment_methods: { enabled: true },
+    });
+
+    console.log('PaymentIntent ID:', intent.id);
+    return res.status(201).json({ intent: intent.id });
+  } catch (error) {
+    console.error('PaymentIntent creation failed:', error.message);
+    res.status(500).json({ error: 'Could not start the payment.' });
+  }
 });
 
 /**
