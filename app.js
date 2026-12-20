@@ -61,7 +61,7 @@ app.post('/checkout', async function(req, res) {
     });
 
     console.log('PaymentIntent ID:', intent.id);
-    return res.status(201).json({ intent: intent.id });
+    return res.redirect(303, `/success?intentId=${encodeURIComponent(intent.id)}`);
   } catch (error) {
     console.error('PaymentIntent creation failed:', error.message);
     res.status(500).json({ error: 'Could not start the payment.' });
@@ -71,8 +71,23 @@ app.post('/checkout', async function(req, res) {
 /**
  * Success route
  */
-app.get('/success', function(req, res) {
-  res.render('success');
+app.get('/success', async function(req, res) {
+  const { intentId } = req.query;
+  if (typeof intentId !== 'string' || !intentId.startsWith('pi_')) {
+    return res.status(400).send('A valid PaymentIntent ID is required.');
+  }
+
+  try {
+    const intent = await stripe.paymentIntents.retrieve(intentId);
+
+    res.render('success', {
+      intentId: intent.id,
+      total: (intent.amount / 100).toFixed(2),
+    });
+  } catch (error) {
+    console.error('PaymentIntent lookup failed:', error.message);
+    res.status(502).send('Could not load the PaymentIntent.');
+  }
 });
 
 /**
